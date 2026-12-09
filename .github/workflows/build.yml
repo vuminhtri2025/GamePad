@@ -1,0 +1,152 @@
+name: Build APK from ZIP
+
+# Đặt file này tại: .github/workflows/build.yml
+# Upload BẤT KỲ file .zip nào (tên gì cũng được) chứa dự án Android/Gradle lên repo.
+# Workflow tự giải nén mọi .zip, tìm settings.gradle(.kts), build bản release đã ký
+# và đưa APK vào Artifacts (và vào Release nếu bạn push tag dạng v1, v2...).
+# Nếu repo không có .zip nhưng có sẵn dự án Gradle ở thư mục gốc thì build luôn thư mục gốc.
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  # Keystore mặc định được nhúng sẵn (PKCS12, alias "padmapper", mật khẩu "padmapper123").
+  # Cùng một keystore => APK mới cài đè (cập nhật) được APK cũ.
+  # Muốn dùng keystore riêng: tạo secrets KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD.
+  EMBEDDED_KEYSTORE_B64: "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"
+  EMBEDDED_KEYSTORE_PASSWORD: "padmapper123"
+  EMBEDDED_KEY_ALIAS: "padmapper"
+  EMBEDDED_KEY_PASSWORD: "padmapper123"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Giải nén mọi file .zip và tìm dự án Gradle
+        shell: bash
+        run: |
+          set -euo pipefail
+          W=_build_work
+          rm -rf "$W"; mkdir -p "$W"; : > "$W/projects.txt"
+
+          mapfile -d '' ZIPS < <(find . -type f -iname '*.zip' \
+            -not -path './.git/*' -not -path "./$W/*" -not -path './out/*' -print0 | sort -z)
+          echo "Tìm thấy ${#ZIPS[@]} file zip"
+
+          n=0
+          for z in "${ZIPS[@]}"; do
+            n=$((n+1))
+            label=$(basename "$z" | sed 's/\.[Zz][Ii][Pp]$//' | tr -c 'A-Za-z0-9._\n-' '_')
+            dest="$W/$n"; mkdir -p "$dest"
+            echo "→ Giải nén: $z"
+            if ! unzip -q -o "$z" -d "$dest"; then
+              echo "::warning::Không giải nén được $z"; continue
+            fi
+            root=$(find "$dest" -maxdepth 5 -type f \( -name settings.gradle.kts -o -name settings.gradle \) \
+              -not -path '*/__MACOSX/*' -print | awk '{print length, $0}' | sort -n | head -n1 | cut -d' ' -f2-)
+            if [ -n "$root" ]; then
+              printf '%s\t%s\n' "$label" "$(dirname "$root")" >> "$W/projects.txt"
+            else
+              echo "::warning::$z không chứa settings.gradle(.kts), bỏ qua"
+            fi
+          done
+
+          if [ ! -s "$W/projects.txt" ] && { [ -f settings.gradle.kts ] || [ -f settings.gradle ]; }; then
+            printf 'repo\t.\n' >> "$W/projects.txt"
+          fi
+          if [ ! -s "$W/projects.txt" ]; then
+            echo "::error::Không tìm thấy dự án Gradle (cần .zip chứa settings.gradle[.kts])"; exit 1
+          fi
+          echo "Các dự án sẽ build:"; cat "$W/projects.txt"
+
+      - name: Cài JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Cài Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Cài Gradle 8.7
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.7"
+
+      - name: Chuẩn bị keystore ký APK
+        shell: bash
+        env:
+          S_B64: ${{ secrets.KEYSTORE_BASE64 }}
+          S_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
+          S_ALIAS: ${{ secrets.KEY_ALIAS }}
+          S_KPASS: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          KS="$RUNNER_TEMP/release.jks"
+          if [ -n "${S_B64:-}" ]; then
+            echo "Dùng keystore từ GitHub Secrets"
+            printf '%s' "$S_B64" | base64 -d > "$KS"
+            PASS="${S_PASS:-$EMBEDDED_KEYSTORE_PASSWORD}"
+            ALIAS="${S_ALIAS:-$EMBEDDED_KEY_ALIAS}"
+            KPASS="${S_KPASS:-$PASS}"
+          else
+            echo "Dùng keystore nhúng sẵn trong build.yml"
+            printf '%s' "$EMBEDDED_KEYSTORE_B64" | base64 -d > "$KS"
+            PASS="$EMBEDDED_KEYSTORE_PASSWORD"
+            ALIAS="$EMBEDDED_KEY_ALIAS"
+            KPASS="$EMBEDDED_KEY_PASSWORD"
+          fi
+          keytool -list -keystore "$KS" -storepass "$PASS" -alias "$ALIAS" | tail -n 2
+          {
+            echo "KEYSTORE_PATH=$KS"
+            echo "KEYSTORE_PASSWORD=$PASS"
+            echo "KEY_ALIAS=$ALIAS"
+            echo "KEY_PASSWORD=$KPASS"
+            echo "VERSION_CODE=${{ github.run_number }}"
+          } >> "$GITHUB_ENV"
+
+      - name: Build APK (release, đã ký)
+        shell: bash
+        run: |
+          set -euo pipefail
+          ROOT="$PWD"
+          mkdir -p "$ROOT/out"
+          while IFS=$'\t' read -r label dir; do
+            echo "::group::Build $label ($dir)"
+            (
+              cd "$ROOT/$dir"
+              chmod +x gradlew 2>/dev/null || true
+              if [ -f gradlew ] && [ -f gradle/wrapper/gradle-wrapper.jar ]; then GR=./gradlew; else GR=gradle; fi
+              "$GR" --no-daemon --stacktrace assembleRelease < /dev/null
+            )
+            echo "::endgroup::"
+            found=0
+            while IFS= read -r apk; do
+              cp "$apk" "$ROOT/out/${label}-$(basename "$apk")"; found=1
+            done < <(find "$ROOT/$dir" -path '*/build/outputs/apk/release/*.apk' -type f)
+            if [ "$found" = 0 ]; then echo "::error::Không thấy APK của $label"; exit 1; fi
+          done < "$ROOT/_build_work/projects.txt"
+          ls -la "$ROOT/out"
+
+      - name: Upload APK (Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: apk-${{ github.run_number }}
+          path: out/*.apk
+          if-no-files-found: error
+
+      - name: Đưa APK vào Release (khi push tag v*)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: out/*.apk
